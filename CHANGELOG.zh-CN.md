@@ -1,24 +1,29 @@
 ---
 changelogVersion: 1
-plugin: byaiden_bailian
-version: 1.4.0
+plugin: nexus_bailian
+version: 1.0.0
 locale: "zh-CN"
 ---
 
 # Changelog
 
-## [1.4.0]
+## [1.0.0]
 
-### Added
+阿里云百炼插件首个正式版。
 
-- 渠道设置「上游类型」：百炼官方 API（默认，行为与之前一致）或 OpenAI 兼容中转。选中转时 Base URL 填中转根地址、Key 填中转的 Key：Chat Completions、Responses、Claude Messages 和 Embeddings 发往中转的 `/v1/...` 路径，模型名原样发送，按中转返回的 usage 计费；图片生成走中转的 `/v1/images/generations`；语音合成和语音识别走中转的 `/v1/audio/speech`、`/v1/audio/transcriptions`；「获取模型列表」返回中转 `/v1/models` 的列表。
-- 中转模式下视频模型、图片编辑（输入图片）和 DashScope 原生接口会直接报错说明原因，不会发出请求，也不计费。
+### 新增
 
-### Changed
+- 一个任务插件渠道、一个百炼 Key，接入图片、视频、语音合成和语音识别模型，文本和向量原样透传。
+- 图片：OpenAI `/v1/images/generations`、`/v1/images/edits` 和 DashScope 图片路由，支持千问图像 3.0 / 2.1 / 2.0、Z-Image Turbo、万相 2.7 / 2.6 / 2.5 图片模型。
+- 视频：OpenAI `/v1/videos` 和 DashScope 视频路由，支持万相 3.0（含 Prime）、万相 2.7 / 2.6 / 2.5 和 HappyHorse 1.1。
+- 语音：OpenAI `/v1/audio/speech`、`/v1/audio/transcriptions`；`/nexus_bailian/api/v1/...` 下的原生非流式语音合成、同步语音识别和异步文件转写，按模型校验参数白名单。
+- 文本、Responses、Claude Messages 和向量原样透传，支持流式。翻译模型（`qwen-mt-*`）需渠道打开「透传请求体」。
+- 渠道设置「上游类型」：百炼官方 API（默认）或 OpenAI 兼容中转，用于文本、向量、图片生成、语音合成和识别。
+- 按百炼上报的用量（`image_count`、`seconds`、`resolution`、`characters`、`input_tokens`、`output_tokens` 等）做任务计费，README 提供价格表达式。
+- `npm run prices`（`scripts/fill_prices.mjs`）按标价、汇率和利润系数算出全部价格并写入网关，详见 `docs/CONFIGURATION.md`。
 
-- 选择插件时不再预填向量模型 `text-embedding-v4`：向量请求原样发往百炼 OpenAI 兼容接口，计费与普通 OpenAI 渠道完全相同。「获取模型列表」仍会返回它，`/v1/embeddings` 仍可调用它和加到渠道的其他向量模型；文本、图片、视频、语音合成和语音识别模型仍然预填。
-- 保存渠道时不再按 Key 前缀拒绝 Key；Key 与站点不匹配时由百炼返回其鉴权错误。上游类型为 OpenAI 兼容中转时，Base URL 留空或填百炼地址根路径会被拒绝，并提示填写中转地址。
+### 说明
 
-### Fixed
-
-- README 中 `z-image-turbo` 和 `wan2.6-i2v-flash` 的计费表达式改为 `u("prompt_extend") == true`、`u("audio") == true` 的写法，模型广场详情页能展开为价格表；计费结果与原表达式完全相同。
+- 插件 key 为 `nexus_bailian`，网关路径前缀为 `/nexus_bailian/...`。
+- 文本模型不由插件声明：按名称加到渠道，用宿主的模型倍率和补全倍率定价；宿主对插件声明过的模型只接受任务用量表达式。
+- 不支持：仅 WebSocket 的模型（实时语音、`fun-asr-realtime`）、决策模型，以及百炼已下线的千问图像 1.x。

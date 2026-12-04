@@ -1,8 +1,12 @@
 {
+  "name": "nexus-bailian",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/",
-    "golden": "node scripts/gen_golden.mjs"
+    "test": "node --test test/*.test.mjs",
+    "golden": "node scripts/gen_golden.mjs",
+    "prices": "node scripts/fill_prices.mjs",
+    "build": "node scripts/build.mjs"
   }
 }

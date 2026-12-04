@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const plugin = await import("../plugin.js");
 const {
-  meta, PLUGIN_KEY, MODEL_IDS, DEFAULT_MODEL_IDS, TEXT_MODELS, EMBEDDING_MODELS, IMAGE_MODELS, VIDEO_MODELS, TTS_MODELS, ASR_MODELS,
+  meta, PLUGIN_KEY, MODEL_IDS, DEFAULT_MODEL_IDS, TEXT_MODELS, EMBEDDING_MODELS, IMAGE_MODELS, VIDEO_MODELS, TTS_MODELS, ASR_MODELS, ASR_TOKEN_MODELS,
   buildSubmitRequest, parseSubmitResponse, extractUsage, extractUsageOnSubmit, extractUsageOnComplete, buildQueryRequest,
   parseTaskResult, listArtifacts, buildContentRequest, native, protocols, convertRequest, convertResponse, convertStreamEvent,
   checkKey, videoSize, modelListReply, servedModel, prepareRequest, upstreamType, relayTranscriptionReply,
@@ -95,7 +95,7 @@ test("models match the runtime tables and keep the channel form working", () => 
   }
   assert.deepEqual(MODEL_IDS.filter((m) => !meta.models.includes(m)), EMBEDDING_MODELS);
   assert.equal(new Set(meta.models).size, meta.models.length);
-  for (const model of TEXT_MODELS.concat(EMBEDDING_MODELS, TTS_MODELS, ASR_MODELS)) assert.ok(!TASK_MODELS.includes(model));
+  for (const model of TEXT_MODELS.concat(EMBEDDING_MODELS, TTS_MODELS, ASR_MODELS, Object.keys(plugin.ASR_TASK_PARAMS))) assert.ok(!TASK_MODELS.includes(model));
   assert.ok(!MODEL_IDS.some((m) => m.startsWith("bailian-text-")));
 });
 
@@ -107,7 +107,7 @@ test("routes and protocols are scoped to the task models", () => {
   assert.deepEqual(meta.protocols.find((p) => p.name === "openai_video").models.slice().sort(), video);
   const byPath = Object.fromEntries(meta.routes.map((r) => [r.path, r]));
   const sync = byPath["/api/v1/services/aigc/multimodal-generation/generation"];
-  assert.deepEqual(sync.models.slice().sort(), image.filter((m) => !family(["wan25t", "wan25e"]).includes(m)));
+  assert.deepEqual(sync.models.slice().sort(), image.filter((m) => !family(["wan25t", "wan25e"]).includes(m)).concat(ASR_MODELS).sort());
   assert.equal(sync.retainResult, false);
   assert.equal(sync.decode, "createImage");
   assert.deepEqual(byPath["/api/v1/services/aigc/image-generation/generation"].models.slice().sort(), family(["wan26i", "wan26t"]));
@@ -132,11 +132,12 @@ test("usage profiles cover every task model once with complete examples", () => 
   const seen = [];
   for (const profile of meta.usageProfiles) {
     for (const model of profile.models) {
-      assert.ok(TASK_MODELS.includes(model), model);
+      assert.ok(TASK_MODELS.includes(model) || ASR_MODELS.includes(model) || plugin.TTS_MODELS.includes(model) || model in plugin.ASR_TASK_PARAMS, model);
       assert.ok(!seen.includes(model), "duplicate " + model);
       seen.push(model);
     }
     const keys = Object.keys(profile.schema).sort();
+    for (const field of Object.values(profile.schema)) if (field.unit !== undefined) assert.ok(["second", "count", "token", "credit"].includes(field.unit), field.unit);
     assert.ok(profile.examples.length > 0);
     for (const example of profile.examples) {
       assert.deepEqual(Object.keys(example.facts).sort(), keys);
@@ -147,7 +148,7 @@ test("usage profiles cover every task model once with complete examples", () => 
       }
     }
   }
-  assert.deepEqual(seen.sort(), TASK_MODELS.slice().sort());
+  assert.deepEqual(seen.sort(), TASK_MODELS.concat(ASR_MODELS, plugin.TTS_MODELS, Object.keys(plugin.ASR_TASK_PARAMS)).sort());
   assert.equal(meta.usageSchema, undefined);
 });
 
@@ -1085,4 +1086,140 @@ test("relay hooks leave their arguments untouched", () => {
   parseSubmitResponse(ctx, deepFreeze({ statusCode: 200, headers: {}, body: { data: [{ url: "https://cdn/x.png" }] } }));
   convertRequest(relayCtx("/v1/audio/speech"), deepFreeze({ model: "m", stream: false, body: { model: "c", input: "x" } }));
   convertResponse(relayCtx("/v1/models", { state: deepFreeze({ kind: "models", relay: true, ids: ["a"], pages: 1 }) }), deepFreeze({ status: 200, headers: {}, body: JSON.stringify({ data: [{ id: "b" }] }) }));
+});
+
+test("token-billed transcription models report real input and output tokens", () => {
+  const body = JSON.stringify({ output: { text: "hi" }, usage: { duration: 3.2, input_tokens: 80, output_tokens: 12 } });
+  const run = (model) => convertResponse(Object.assign({ state: { kind: "transcription", responseFormat: "json", tokens: ASR_TOKEN_MODELS.includes(model) } }, ASR_CTX), { status: 200, headers: {}, body: body }).body.usage;
+  assert.equal(run("qwen-audio-3.1-asr-flash").input_tokens, 80);
+  assert.equal(run("qwen-audio-3.1-asr-flash").output_tokens, 12);
+  assert.equal(run("fun-asr-flash-2026-06-15").input_tokens, 4);
+  const built = convertRequest(ASR_CTX, { model: "qwen-audio-3.1-asr-flash", form: { fields: {}, files: [{ field: "file", filename: "a.wav" }] } });
+  assert.equal(built.state.tokens, true);
+});
+
+// --- native synchronous ASR ---------------------------------------------------
+
+function asrRequest(model, parameters) {
+  return { model: model, input: { messages: [{ role: "user", content: [{ type: "input_audio", input_audio: { data: "https://example.com/a.wav" } }] }] }, parameters: parameters };
+}
+
+test("native ASR passes the vendor body through, scoped to each model's parameters", () => {
+  const decode = (body, headers) => native.createImage(deepFreeze({ body: { kind: "json", value: body }, requestHeaders: headers || {} }));
+  const body = asrRequest("qwen-audio-3.1-asr-flash", { format: "wav", speaker_diarization_enabled: true, vocabulary: { 祺元: 5 }, language_hints: ["zh", "en"] });
+  const intent = decode(body);
+  assert.equal(intent.action, "transcribe");
+  const req = buildSubmitRequest(driver(intent.requestBody));
+  assert.equal(req.url, BASE + "/api/v1/services/aigc/multimodal-generation/generation");
+  assert.equal(req.headers["X-DashScope-Async"], undefined);
+  assert.deepEqual(req.body, body);
+  const gateway = buildSubmitRequest(driver(intent.requestBody, { upstream: { kind: "new_api" } }));
+  assert.equal(gateway.url, BASE + "/nexus_bailian/api/v1/services/aigc/multimodal-generation/generation");
+  assert.throws(() => decode(asrRequest("qwen-audio-3.0-asr-flash", { format: "wav", keep_dialect: true })), /keep_dialect is not supported/);
+  assert.throws(() => decode(asrRequest("fun-asr-flash-2026-06-15", { format: "wav", language_hints: ["zh", "en"] })), /at most 1/);
+  assert.throws(() => decode(asrRequest("fun-asr-flash-2026-06-15", { sample_rate: "16000" })), /format is required/);
+  assert.throws(() => decode(body, { "X-DashScope-SSE": "enable" }), /streaming/);
+  assert.throws(() => decode(Object.assign({ stream: true }, body)), /unsupported field/);
+  assert.throws(() => plugin.asrBody(asrRequest("wan2.7-image", { format: "wav" })), /unsupported transcription model/);
+});
+
+test("native ASR completes at submit and reports seconds or tokens", () => {
+  const sec = driver(asrRequest("qwen-audio-3.0-asr-flash", { format: "wav" }));
+  const reply = { request_id: "r1", output: { sentence: { text: "hi" } }, usage: { duration: 3.2 } };
+  const parsed = parseSubmitResponse(sec, { statusCode: 200, headers: {}, body: reply });
+  assert.equal(parsed.taskId, "task_public");
+  assert.equal(parsed.immediate.status, "SUCCESS");
+  assert.deepEqual(extractUsageOnComplete(sec, null, reply), { seconds: 4 });
+  assert.deepEqual(extractUsage(sec), { seconds: 0 });
+  assert.equal(extractUsage(Object.assign({}, sec, { usagePurpose: "billing_ratios" })), null);
+  const tok = driver(asrRequest("qwen-audio-3.1-asr-flash", { format: "wav" }));
+  assert.deepEqual(extractUsageOnComplete(tok, null, { output: {}, usage: { duration: 3, input_tokens: 80, output_tokens: 12 } }), { input_tokens: 80, output_tokens: 12 });
+  assert.throws(() => parseSubmitResponse(sec, { statusCode: 200, headers: {}, body: { code: "InvalidParameter", message: "bad audio" } }), /bad audio/);
+  assert.equal(native.imageCreated({}, { task_id: "task_public", data: reply }).request_id, "task_public");
+});
+
+test("native async ASR submits a file URL job and settles from the finished task", () => {
+  const body = { model: "qwen-audio-3.1-asr-flash-filetrans", input: { file_urls: ["https://example.com/a.wav"] }, parameters: { diarization_enabled: true, keep_dialect: true } };
+  const decode = (b) => native.createAsrTask(deepFreeze({ body: { kind: "json", value: b }, requestHeaders: {} }));
+  const intent = decode(body);
+  const ctx = driver(intent.requestBody);
+  const req = buildSubmitRequest(ctx);
+  assert.equal(req.url, BASE + "/api/v1/services/audio/asr/transcription");
+  assert.equal(req.headers["X-DashScope-Async"], "enable");
+  assert.deepEqual(req.body, body);
+  assert.equal(parseSubmitResponse(ctx, { statusCode: 200, headers: {}, body: { output: { task_id: "up1", task_status: "PENDING" } } }).taskId, "up1");
+  assert.throws(() => decode(Object.assign({}, body, { model: "fun-asr", parameters: { keep_dialect: true } })), /keep_dialect is not supported/);
+  assert.throws(() => decode(Object.assign({}, body, { input: { file_urls: ["data:audio/wav;base64,AAAA"] } })), /exactly one http/);
+  assert.throws(() => decode(Object.assign({}, body, { input: { file_urls: ["https://a/1.wav", "https://a/2.wav"] } })), /exactly one http/);
+  assert.equal(decode(Object.assign({}, body, { model: "fun-asr", parameters: undefined })).requestBody.model, "fun-asr");
+  const done = { output: { task_status: "SUCCEEDED", results: [{ subtask_status: "SUCCEEDED", transcription_url: "https://r/x.json" }] }, usage: { duration: 9, input_tokens: 50, output_tokens: 7 } };
+  assert.deepEqual(parseTaskResult(ctx, done), { status: "SUCCESS", progress: "100%", url: "https://r/x.json" });
+  assert.equal(parseTaskResult(ctx, { output: { task_status: "SUCCEEDED", results: [{ subtask_status: "FAILED", code: "FILE_DOWNLOAD_FAILED", message: "no file" }] } }).status, "FAILURE");
+  assert.equal(parseTaskResult(ctx, { output: { task_status: "RUNNING" } }).status, "IN_PROGRESS");
+  assert.deepEqual(extractUsageOnComplete(ctx, null, done), { input_tokens: 50, output_tokens: 7 });
+  const secs = driver({ model: "fun-asr", input: { file_urls: ["https://example.com/a.wav"] }, parameters: {} });
+  assert.deepEqual(extractUsageOnComplete(secs, null, done), { seconds: 9 });
+});
+
+// --- native speech --------------------------------------------------------------
+
+test("native speech passes the vendor body through and bills the reported usage", () => {
+  const decode = (b, headers) => native.createTts(deepFreeze({ body: { kind: "json", value: b }, requestHeaders: headers || {} }));
+  const body = { model: "qwen-audio-3.1-tts-flash", input: { text: "欢迎使用百炼语音合成。", voice: "longanhuan_v3.1", format: "wav", sample_rate: 24000 } };
+  const intent = decode(body);
+  assert.equal(intent.action, "synthesize");
+  const ctx = driver(intent.requestBody);
+  const req = buildSubmitRequest(ctx);
+  assert.equal(req.url, BASE + "/api/v1/services/audio/tts/SpeechSynthesizer");
+  assert.equal(req.headers["X-DashScope-Async"], undefined);
+  assert.deepEqual(req.body, body);
+  assert.equal(buildSubmitRequest(driver(intent.requestBody, { upstream: { kind: "new_api" } })).url, BASE + "/nexus_bailian/api/v1/services/audio/tts/SpeechSynthesizer");
+  const reply = { output: { audio: { data: "", id: "a", expires_at: 1, url: "https://example.com/o.wav" }, finish_reason: "stop" }, usage: { input_tokens: 11, output_tokens: 30, total_tokens: 41, characters: 21 }, request_id: "r1" };
+  const parsed = parseSubmitResponse(ctx, { statusCode: 200, headers: {}, body: reply });
+  assert.equal(parsed.taskId, "task_public");
+  assert.equal(parsed.immediate.status, "SUCCESS");
+  assert.deepEqual(extractUsageOnComplete(ctx, null, reply), { characters: 21, input_tokens: 11, output_tokens: 30 });
+  assert.deepEqual(extractUsage(ctx), { characters: 21, input_tokens: 0, output_tokens: 0 });
+  assert.equal(extractUsage(Object.assign({}, ctx, { usagePurpose: "billing_ratios" })), null);
+  assert.deepEqual(extractUsageOnSubmit(ctx, reply), {});
+  assert.throws(() => parseSubmitResponse(ctx, { statusCode: 200, headers: {}, body: { output: {} } }), /no audio/);
+  assert.throws(() => decode(body, { "X-DashScope-SSE": "enable" }), /streaming/);
+  assert.throws(() => decode(Object.assign({ stream: true }, body)), /unsupported field/);
+  assert.throws(() => decode({ model: body.model, input: { text: "hi", voice: "v", speed: 1 } }), /input.speed is not supported/);
+  assert.throws(() => decode({ model: body.model, input: { voice: "v" } }), /input.text is required/);
+  assert.throws(() => decode({ model: "wan2.7-image", input: { text: "hi", voice: "v" } }), /unsupported speech model/);
+});
+
+test("every route model is declared in meta.models", () => {
+  for (const route of meta.routes) for (const model of route.models || []) assert.ok(meta.models.includes(model), route.path + " " + model);
+  for (const profile of meta.usageProfiles) for (const model of profile.models) assert.ok(meta.models.includes(model), model);
+});
+
+test("the default voice follows the model family unless the channel sets one", () => {
+  const voiceOf = (model, config) => plugin.buildSpeechRequest({ model, input: "你好" }, model, config).body.input.voice;
+  assert.equal(voiceOf("qwen-audio-3.1-tts-plus", {}), "longanhuan_v3.1");
+  assert.equal(voiceOf("qwen-audio-3.1-tts-flash", undefined), "longanhuan_v3.1");
+  assert.equal(voiceOf("qwen-audio-3.0-tts-plus", {}), "longanhuan_v3.6");
+  assert.equal(voiceOf("qwen-audio-3.1-tts-plus", { defaultVoice: "custom_voice" }), "custom_voice");
+  const alloy = plugin.buildSpeechRequest({ model: "qwen-audio-3.1-tts-flash", input: "你好", voice: "alloy" }, "qwen-audio-3.1-tts-flash", {});
+  assert.equal(alloy.body.input.voice, "longanhuan_v3.1");
+});
+
+test("fill_prices covers every declared model and matches the README price tables", async () => {
+  const { planExpressions, num } = await import("../scripts/prices.mjs");
+  const { buildPlan, mergeOptions } = await import("../scripts/fill_prices.mjs");
+  const priced = planExpressions(1);
+  for (const id of meta.models) assert.ok(priced.has(id), "no price for " + id);
+  for (const id of priced.keys()) assert.ok(meta.models.includes(id), "price for undeclared model " + id);
+  for (const file of ["../README.md", "../README.zh-CN.md"]) {
+    const readme = readFileSync(new URL(file, import.meta.url), "utf8");
+    for (const expr of new Set(priced.values())) assert.ok(readme.includes("`" + expr + "`"), file + " is missing " + expr);
+  }
+  assert.equal(num(1e-7 * 3), "0.0000003");
+  assert.ok(!/e/i.test(num(3.01369863e-10)));
+  const plan = buildPlan({ rate: 7.3, markup: 2 });
+  assert.equal(plan["billing_setting.plugin_billing_expr"]["nexus_bailian::qwen-audio-3.0-asr-flash"], 'tier("base", u("seconds") * 0.0000602739726)');
+  const merged = mergeOptions({ ModelRatio: '{"gpt-4o":1.25}' }, { ModelRatio: { "qwen-mt-plus": 0.5 } });
+  assert.deepEqual(JSON.parse(merged.ModelRatio), { "gpt-4o": 1.25, "qwen-mt-plus": 0.5 });
+  assert.throws(() => buildPlan({ rate: 0 }), /positive/);
 });

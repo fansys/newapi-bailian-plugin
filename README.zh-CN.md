@@ -15,7 +15,7 @@ locale: zh-CN
 - 语音识别：OpenAI 转写接口，Qwen-Audio ASR。
 - 上游类型：百炼官方 API（默认），或任意 OpenAI 兼容中转，用于文本、向量、图片生成、语音合成和识别（见「OpenAI 兼容中转」）。
 
-需要 new-api v1.0.0-rc.50 或更高版本（支持 provider 插件和用量档案）。插件 key 为 `byaiden_bailian`。
+需要 new-api v1.0.0-rc.50 或更高版本（支持 provider 插件和用量档案）。插件 key 为 `nexus_bailian`。
 
 ## 渠道设置
 
@@ -53,12 +53,12 @@ locale: zh-CN
 
 | 类型 | 模型 |
 | --- | --- |
-| 文本 | `qwen4-max`、`qwen4-max-preview`、`qwen3.8-max`、`qwen3.8-flash`、`qwen3.7-max`、`qwen3.7-plus`、`qwen3.6-plus`、`qwen3.6-flash`、`deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`、`deepseek-v4-pro`、`deepseek-v4-pro-0813`、`deepseek-v4-flash-0731`、`glm-5.3`、`glm-5.2`、`glm-5.1`、`glm-5`、`kimi-k2.7-code`、`kimi-k2.6`、`kimi-k2.5`，以及按名称加到渠道的其他文本模型 |
+| 文本 | 不在插件里声明。把文本模型（`qwen4-max`、`qwen3.8-max`、`glm-5.3`、`kimi-k2.6`、`deepseek-v4-pro`、`qwen-mt-plus` 等）按名称加到渠道即可，价格在宿主的模型倍率或表达式里设置（插件声明过的模型只能用任务用量表达式，读不到 token 数） |
 | 向量 | `text-embedding-v4`（不预填，「获取模型列表」会返回），或按名称加到渠道的其他向量模型 |
 | 图片 | `qwen-image-3.0-pro`、`qwen-image-3.0`、`qwen-image-2.1-pro`、`qwen-image-2.0-pro`、`qwen-image-2.0-pro-2026-06-22`、`qwen-image-2.0-pro-2026-04-22`、`qwen-image-2.0-pro-2026-03-03`、`qwen-image-2.0`、`qwen-image-2.0-2026-03-03`、`z-image-turbo`、`wan2.7-image-pro`、`wan2.7-image`、`wan2.6-image`、`wan2.6-t2i`、`wan2.5-t2i-preview`、`wan2.5-i2i-preview` |
 | 视频 | `wan3.0-video`、`wan3.0-video-prime`、`happyhorse-1.1-t2v`、`happyhorse-1.1-i2v`、`happyhorse-1.1-r2v`、`wan2.7-t2v`、`wan2.7-t2v-2026-06-12`、`wan2.7-t2v-2026-04-25`、`wan2.7-i2v`、`wan2.7-i2v-2026-04-25`、`wan2.6-t2v`、`wan2.6-i2v`、`wan2.6-i2v-flash`、`wan2.5-t2v-preview`、`wan2.5-i2v-preview` |
-| 语音合成 | `qwen-audio-3.0-tts-plus` |
-| 语音识别 | `qwen-audio-3.0-asr-flash` |
+| 语音合成 | `qwen-audio-3.0-tts-plus`、`qwen-audio-3.0-tts-flash`、`qwen-audio-3.1-tts-plus`、`qwen-audio-3.1-tts-flash`（仅原生入口） |
+| 语音识别 | `qwen-audio-3.0-asr-flash`、`qwen-audio-3.1-asr-flash`、`fun-asr-flash-2026-06-15`；仅原生文件转写：`qwen-audio-3.0-asr-flash-filetrans`、`qwen-audio-3.1-asr-flash-filetrans`、`fun-asr` |
 
 | 接口 | 模型 |
 | --- | --- |
@@ -75,9 +75,11 @@ locale: zh-CN
 | `POST /v1/audio/speech` | 语音合成 |
 | `POST /v1/audio/transcriptions` | 语音识别 |
 
-DashScope 原生路径也可通过 `/byaiden_bailian/...` 访问，只接受 `Authorization: Bearer` 形式的网关令牌。
+DashScope 原生路径也可通过 `/nexus_bailian/...` 访问，只接受 `Authorization: Bearer` 形式的网关令牌。
 
 文本请求原样发往渠道地址的 `/compatible-mode/v1/chat/completions`、`/compatible-mode/v1/responses`、`/apps/anthropic/v1/messages` 和 `/compatible-mode/v1/embeddings`：`enable_thinking`、Claude `thinking` 等厂商参数照原样传给百炼，new-api 按百炼返回的用量计费。
+
+翻译模型（`qwen-mt-plus`、`qwen-mt-flash`、`qwen-mt-lite`）必须带 `translation_options`（`source_lang` 和 `target_lang` 必填，`terms`、`tm_list`、`domains` 可选）。new-api 默认会丢掉这个字段，渠道需要打开「透传请求体」（渠道设置里的 `pass_through_body_enabled`），否则模型会当聊天机器人回答而不是翻译。服务这些模型的渠道请开启。
 
 ### 图片
 
@@ -125,9 +127,9 @@ OpenAI 字段：`prompt`、`seconds`、`size`（`832x480`、`1280x720`、`1920x1
 
 ## 计费
 
-下面的表达式直接使用百炼中国内地按量付费标价的人民币数字，适用于「1 元 = 1 美元额度」的站点；站点按美元结算时，在每条表达式末尾再除以你的汇率（例如 `/ 7`）。按需再乘以利润系数。
+下面的表达式直接使用百炼中国内地按量付费标价的人民币数字，适用于「1 元人民币 = 1 单位额度」的站点；站点按美元结算时，把所有数字除以汇率（7.3 即按标价折算美元）再乘以利润系数。`npm run prices` 可一次算出全部模型的价格并写入网关，详见 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 
-文本和向量：与普通 OpenAI 兼容渠道一样定价（模型倍率加补全倍率，或用 `p`、`c` 写表达式）。new-api 按百炼返回的 token 计费，流式同样适用。
+文本和向量：插件不声明这些模型，与普通 OpenAI 兼容渠道一样定价（模型倍率加补全倍率，或用 `p`、`c` 写表达式）。new-api 按百炼返回的 token 计费，流式同样适用。插件声明过的模型只能用下面的任务用量表达式，宿主拒绝对它们使用 `p`、`c`。没设价格的模型按宿主默认倍率 37.5（约每百万 token 75 美元）计费，开放给客户前务必先设价。翻译模型每百万 token 人民币价：`qwen-mt-plus` 输入 1.8 / 输出 5.4，`qwen-mt-flash` 0.7 / 1.95，`qwen-mt-lite` 0.6 / 1.6。
 
 图片和视频按任务用量计费，用量字段：`image_count`（实际交付的图片数）；千问图像 3.0 另有 `output_image_type`（`qima_output_1k` 或 `qima_output_2k`）和 `input_image_count`；Z-Image 另有 `prompt_extend`；视频为 `seconds` 和 `resolution`，`wan2.6-i2v-flash` 另有 `audio`。提交时按请求量预扣，完成后按百炼返回的用量结算（万相 3.0 按输入视频秒数加输出秒数计费）。使用表达式计费模式：
 
@@ -148,14 +150,43 @@ OpenAI 字段：`prompt`、`seconds`、`size`（`832x480`、`1280x720`、`1920x1
 
 `wan3.0-video` 按原价编写；百炼可能有限时折扣。以上每条表达式在模型详情页都会展开为价格表（按分辨率、输出档位或 `prompt_extend` / `audio` 取值分行）。
 
-语音合成和语音识别由 new-api 按普通请求计费，表达式表示每百万个 `p` 单位的价格（同样直接用人民币数字）：
+OpenAI 兼容的语音合成和语音识别路由（`/v1/audio/speech`、`/v1/audio/transcriptions`）由 new-api 按普通请求计费，用模型倍率和补全倍率，不用任务表达式。倍率 1 表示每百万 `p` 2 个货币单位，所以倍率 = 每百万 `p` 的价格 / 2：
 
-| 模型 | 表达式 | `p` 的单位 |
-| --- | --- | --- |
-| `qwen-audio-3.0-tts-plus` | `tier("base", p * 280)` | `input` 的字符数 |
-| `qwen-audio-3.0-asr-flash` | `tier("base", p * 220)` | 音频秒数，向上取整 |
+| 模型 | 模型倍率（人民币数字，按汇率折算） | 补全倍率 | `p` 的单位 |
+| --- | --- | --- | --- |
+| `qwen-audio-3.0-tts-plus`、`qwen-audio-3.1-tts-plus` | 140 | 无 | `input` 的字符数 |
+| `qwen-audio-3.0-tts-flash` | 100 | 无 | `input` 的字符数 |
+| `qwen-audio-3.0-asr-flash`、`fun-asr-flash-2026-06-15` | 110 | 无 | 音频秒数，向上取整 |
+| `qwen-audio-3.1-asr-flash` | 0.4 | 3.375 | `p` 输入 token，补全为输出 token（按 token 计费，非按秒） |
 
-百炼语音合成标价 1.4 元/万字符，一个汉字按 2 个字符计；new-api 每个字符只计 1 次，所以 `p * 280` 可覆盖中文，不含汉字的文本可用 `p * 140`。语音识别 0.00022 元/秒，插件把计费秒数作为请求的 token 数上报。
+百炼语音合成标价 1.4 元/万字符，一个汉字按 2 个字符计；new-api 每个字符只计 1 次，所以上表（每百万 280 元）可覆盖中文，不含汉字的文本可用 70。语音识别 0.00022 元/秒，插件把计费秒数作为请求的 token 数上报。没设倍率的模型按宿主默认 37.5 计费，远高于上述价格。
+
+### 原生语音识别（百炼 multimodal-generation）
+
+`POST /nexus_bailian/api/v1/services/aigc/multimodal-generation/generation`（也可用 `/api/v1/services/aigc/multimodal-generation/generation`）接收百炼原生请求体（`model`、`input.messages`、`parameters`），返回百炼原生响应；音频为公网 URL 或 Base64 data URI。参数按模型校验，白名单之外一律拒绝：`format`（必填）、`sample_rate`、`vocabulary_id`、`language_hints`（`qwen-audio-*` 最多 4 个，`fun-asr-flash-2026-06-15` 最多 1 个）、`vocabulary`（`qwen-audio-*`）、`speaker_diarization_enabled` 与 `keep_dialect`（仅 `qwen-audio-3.1-asr-flash`）。不支持流式（`X-DashScope-SSE: enable`）。OpenAI 兼容的 `/v1/audio/transcriptions` 保持不变。
+
+按任务用量事实计费：
+
+| 模型 | 表达式 |
+| --- | --- |
+| `qwen-audio-3.0-asr-flash`、`fun-asr-flash-2026-06-15` | `tier("base", u("seconds") * 0.00022)` |
+| `qwen-audio-3.1-asr-flash` | `tier("base", u("input_tokens") * 0.8 / 1000000 + u("output_tokens") * 2.7 / 1000000)` |
+
+`seconds` 为音频秒数向上取整。预留额度为 0，按响应的 usage 结算。
+
+### 原生语音合成（非流式）
+
+`POST /nexus_bailian/api/v1/services/audio/tts/SpeechSynthesizer` 接收百炼原生请求体（`model`、`input`），支持 `qwen-audio-3.0-tts-plus`、`qwen-audio-3.0-tts-flash`、`qwen-audio-3.1-tts-plus`、`qwen-audio-3.1-tts-flash`，返回百炼原响应：`output.audio.url`（24 小时有效）和 `usage`。`input` 必填 `text`、`voice`，可选 `format`、`sample_rate`、`rate`、`instruction`、`volume`、`pitch`、`bit_rate`、`seed`、`language_hints`、`enable_ssml`、`hot_fix`、`enable_markdown_filter`、`enable_aigc_tag`、`aigc_propagator`、`aigc_propagate_id`，其他字段拒绝。流式（`X-DashScope-SSE`）在此入口拒绝，请用 `/v1/audio/speech`。计费事实取百炼上报值：`characters`（汉字计 2）、`input_tokens`、`output_tokens`；预留额度按 `text` 字符数估算。
+
+| 模型 | 表达式 |
+|---|---|
+| `qwen-audio-3.0-tts-plus`、`qwen-audio-3.1-tts-plus` | `tier("base", u("characters") * 0.00014)` |
+| `qwen-audio-3.0-tts-flash` | `tier("base", u("characters") * 0.0001)` |
+| `qwen-audio-3.1-tts-flash` | `tier("base", u("input_tokens") * 1.5 / 1000000 + u("output_tokens") * 12 / 1000000)` |
+
+### 原生文件转写（异步）
+
+`POST /nexus_bailian/api/v1/services/audio/asr/transcription` 为 `qwen-audio-3.0-asr-flash-filetrans`、`qwen-audio-3.1-asr-flash-filetrans`、`fun-asr` 提交百炼文件转写任务；`GET /nexus_bailian/api/v1/tasks/{task_id}` 返回百炼的任务响应，`results[].transcription_url` 为结果文件（有效期 24 小时）。`input.file_urls` 只收 1 个公网 http(s) URL。各模型参数：`vocabulary_id`、`vocabulary`、`channel_id`、`special_word_filter`、`diarization_enabled`、`speaker_count`、`language_hints`（最多 4 个，`fun-asr` 为 1 个），3.1 另有 `keep_dialect`。任务完成后按与同步模型相同的表达式计费：`qwen-audio-3.0-asr-flash-filetrans`、`fun-asr` 用 `u("seconds") * 0.00022`；`qwen-audio-3.1-asr-flash-filetrans` 用 `u("input_tokens") * 0.8 / 1000000 + u("output_tokens") * 2.7 / 1000000`。
 
 两层网关：另一个 new-api 通过普通 OpenAI 渠道转发到本网关时，只有本网关能看到分辨率和是否有声。外层网关用 Sora 协议处理 `/v1/videos`，视频只能按秒定价：外层用 `tier("base", u("seconds") * X)`，X 取该模型最贵分辨率的单价（`wan2.6-i2v-flash` 取有声价格）；图片按张定价（`tier("base", fixed(X)) * image_count`）。按分辨率区分的价格请设在本网关。
 
@@ -192,7 +223,7 @@ curl https://your-gateway.example/v1/audio/speech \
 - 中间网关：按「渠道设置」建任务插件渠道，并设置自己的任务价格。
 - 外层网关：新建 **New API** 渠道（类型 60），Base URL 填中间网关地址，密钥填中间网关的令牌，在「上游任务插件」里选择本插件，并把图片和视频模型加到渠道里。
 
-外层插件会把图片和视频任务发到中间网关 `/byaiden_bailian/...` 下的百炼路由，用 `Authorization: Bearer` 加令牌鉴权（不用百炼 Key），并在中间网关的 `/byaiden_bailian/api/v1/tasks/{id}` 查询。中间网关的回复保留百炼的 `usage`，所以外层按同样的用量（`image_count`、`output_image_type`、`input_image_count`、`prompt_extend`、`seconds`、`resolution`、`audio`）预扣和结算：外层直接用「计费」里的表达式乘上自己的倍率即可，也能按分辨率定价。文本、向量、语音合成和识别经 New API 渠道按普通请求转发，不受影响。
+外层插件会把图片和视频任务发到中间网关 `/nexus_bailian/...` 下的百炼路由，用 `Authorization: Bearer` 加令牌鉴权（不用百炼 Key），并在中间网关的 `/nexus_bailian/api/v1/tasks/{id}` 查询。中间网关的回复保留百炼的 `usage`，所以外层按同样的用量（`image_count`、`output_image_type`、`input_image_count`、`prompt_extend`、`seconds`、`resolution`、`audio`）预扣和结算：外层直接用「计费」里的表达式乘上自己的倍率即可，也能按分辨率定价。原生语音合成与识别路由（`/api/v1/services/audio/tts/SpeechSynthesizer`、`/api/v1/services/aigc/multimodal-generation/generation`、`/api/v1/services/audio/asr/transcription`、`/api/v1/tasks/{id}`）同样可经外层转发，外层按自己的价格、用同样的 `characters`、`seconds` 和 token 用量结算。文本和向量经 New API 渠道按普通请求转发，不受影响。OpenAI 兼容的 `/v1/audio/speech` 和 `/v1/audio/transcriptions` 在 type 60 渠道上会被外层网关拒绝（`endpoint not supported`）：请改用原生路由，或直接访问中间网关。
 
 限制：视频下载走中间网关签名的链接，中间网关的服务器地址（系统设置）必须能被外层网关访问；图片链接是百炼自己的。两边的 new-api 版本都需要支持在 New API 渠道上选择任务插件。
 

@@ -27,9 +27,9 @@
 
 export const meta = {
   "apiVersion": 1,
-  "key": "byaiden_bailian",
+  "key": "nexus_bailian",
   "name": { "en": "Alibaba Cloud Bailian", "zh": "阿里云百炼" },
-  "version": "1.4.0",
+  "version": "1.0.0",
   "author": { "name": "ByAiden", "url": "https://github.com/ByAiden" },
   "description": { "en": "Alibaba Cloud Bailian text, image, video and speech models on one channel", "zh": "一个渠道接入阿里云百炼文本、图片、视频与语音模型" },
   "icon": "Bailian.Color",
@@ -38,26 +38,6 @@ export const meta = {
   "allowedHosts": ["dashscope-intl.aliyuncs.com"],
   "upstreams": ["vendor", "new_api"],
   "models": [
-    "qwen4-max",
-    "qwen4-max-preview",
-    "qwen3.8-max",
-    "qwen3.8-flash",
-    "qwen3.7-max",
-    "qwen3.7-plus",
-    "qwen3.6-plus",
-    "qwen3.6-flash",
-    "deepseek-v4.1-flash",
-    "deepseek-v4.1-flash-1017",
-    "deepseek-v4-pro",
-    "deepseek-v4-pro-0813",
-    "deepseek-v4-flash-0731",
-    "glm-5.3",
-    "glm-5.2",
-    "glm-5.1",
-    "glm-5",
-    "kimi-k2.7-code",
-    "kimi-k2.6",
-    "kimi-k2.5",
     "qwen-image-3.0-pro",
     "qwen-image-3.0",
     "qwen-image-2.1-pro",
@@ -90,10 +70,72 @@ export const meta = {
     "wan2.6-i2v-flash",
     "wan2.5-i2v-preview",
     "qwen-audio-3.0-tts-plus",
-    "qwen-audio-3.0-asr-flash"
+    "qwen-audio-3.0-tts-flash",
+    "qwen-audio-3.1-tts-plus",
+    "qwen-audio-3.1-tts-flash",
+    "qwen-audio-3.0-asr-flash",
+    "qwen-audio-3.1-asr-flash",
+    "fun-asr-flash-2026-06-15",
+    "qwen-audio-3.0-asr-flash-filetrans",
+    "qwen-audio-3.1-asr-flash-filetrans",
+    "fun-asr"
   ],
   "fetchMode": "per_task",
   "usageProfiles": [
+    {
+      "models": ["qwen-audio-3.0-asr-flash", "fun-asr-flash-2026-06-15", "qwen-audio-3.0-asr-flash-filetrans", "fun-asr"],
+      "schema": {
+        "seconds": {
+          "type": "number",
+          "unit": "second",
+          "description": { "en": "Transcription unit price", "zh": "语音识别单价" }
+        }
+      },
+      "examples": [
+        { "label": "60s of audio", "facts": {"seconds": 60} }
+      ]
+    },
+    {
+      "models": ["qwen-audio-3.0-tts-plus", "qwen-audio-3.0-tts-flash", "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"],
+      "schema": {
+        "characters": {
+          "type": "number",
+          "unit": "count",
+          "description": { "en": "Speech synthesis price per Bailian character (a Chinese character counts two)", "zh": "语音合成单价（百炼计字，汉字计 2）" }
+        },
+        "input_tokens": {
+          "type": "number",
+          "unit": "token",
+          "description": { "en": "Speech synthesis input token unit price", "zh": "语音合成输入 token 单价" }
+        },
+        "output_tokens": {
+          "type": "number",
+          "unit": "token",
+          "description": { "en": "Speech synthesis output token unit price", "zh": "语音合成输出 token 单价" }
+        }
+      },
+      "examples": [
+        { "label": "21 characters", "facts": {"characters": 21, "input_tokens": 11, "output_tokens": 30} }
+      ]
+    },
+    {
+      "models": ["qwen-audio-3.1-asr-flash", "qwen-audio-3.1-asr-flash-filetrans"],
+      "schema": {
+        "input_tokens": {
+          "type": "number",
+          "unit": "token",
+          "description": { "en": "Transcription input token unit price", "zh": "语音识别输入 token 单价" }
+        },
+        "output_tokens": {
+          "type": "number",
+          "unit": "token",
+          "description": { "en": "Transcription output token unit price", "zh": "语音识别输出 token 单价" }
+        }
+      },
+      "examples": [
+        { "label": "1,000 in · 200 out", "facts": {"input_tokens": 1000, "output_tokens": 200} }
+      ]
+    },
     {
       "models": [
         "qwen-image-2.1-pro",
@@ -263,7 +305,10 @@ export const meta = {
         "wan2.7-image-pro",
         "wan2.7-image",
         "wan2.6-image",
-        "wan2.6-t2i"
+        "wan2.6-t2i",
+        "qwen-audio-3.0-asr-flash",
+        "qwen-audio-3.1-asr-flash",
+        "fun-asr-flash-2026-06-15"
       ],
       "decode": "createImage",
       "render": "imageCreated",
@@ -316,6 +361,23 @@ export const meta = {
       ],
       "decode": "createVideo",
       "render": "videoCreated"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/services/audio/tts/SpeechSynthesizer",
+      "type": "submit",
+      "models": ["qwen-audio-3.0-tts-plus", "qwen-audio-3.0-tts-flash", "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"],
+      "decode": "createTts",
+      "render": "imageCreated",
+      "retainResult": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/services/audio/asr/transcription",
+      "type": "submit",
+      "models": ["qwen-audio-3.0-asr-flash-filetrans", "qwen-audio-3.1-asr-flash-filetrans", "fun-asr"],
+      "decode": "createAsrTask",
+      "render": "taskCreated"
     },
     { "method": "GET", "path": "/api/v1/tasks/:task_id", "type": "query", "render": "taskStatus" }
   ],
@@ -392,10 +454,9 @@ export const meta = {
         "type": "string",
         "title": { "en": "Default voice", "zh": "默认音色" },
         "description": {
-          "en": "Bailian voice used when a speech request names an OpenAI voice such as alloy, or none (Bailian API only)",
-          "zh": "语音合成请求使用 alloy 等 OpenAI 音色名或未指定音色时使用的百炼音色（仅百炼 API）"
+          "en": "Bailian voice used when a speech request names an OpenAI voice such as alloy, or none (Bailian API only). Blank: longanhuan_v3.1 for the 3.1 models, longanhuan_v3.6 for the others",
+          "zh": "语音合成请求使用 alloy 等 OpenAI 音色名或未指定音色时使用的百炼音色（仅百炼 API）。留空：3.1 系列用 longanhuan_v3.1，其余用 longanhuan_v3.6"
         },
-        "default": "longanhuan_v3.6",
         "minLength": 1,
         "maxLength": 128,
         "pattern": "^[A-Za-z0-9._-]+$"
@@ -412,13 +473,9 @@ export const meta = {
 // Runtime constants. A test checks they match the manifest above, which stays
 // a plain JSON literal that the marketplace and the install page read statically.
 
-export const PLUGIN_KEY = "byaiden_bailian";
+export const PLUGIN_KEY = "nexus_bailian";
 
 export const TEXT_MODELS = [
-  "qwen4-max", "qwen4-max-preview", "qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus",
-  "qwen3.6-plus", "qwen3.6-flash", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "deepseek-v4-pro",
-  "deepseek-v4-pro-0813", "deepseek-v4-flash-0731", "glm-5.3", "glm-5.2", "glm-5.1", "glm-5",
-  "kimi-k2.7-code", "kimi-k2.6", "kimi-k2.5",
 ];
 export const EMBEDDING_MODELS = ["text-embedding-v4"];
 
@@ -477,17 +534,44 @@ export const VIDEO_MODELS = {
   "wan2.6-i2v-flash": { kind: "img", resolutions: HD_RESOLUTIONS, minDuration: 2, maxDuration: 15, ratios: null, shotType: true, audio: true },
   "wan2.5-i2v-preview": { kind: "img", resolutions: VIDEO_RESOLUTIONS, durations: [5, 10], ratios: null },
 };
-export const TTS_MODELS = ["qwen-audio-3.0-tts-plus"];
-export const ASR_MODELS = ["qwen-audio-3.0-asr-flash"];
+export const TTS_MODELS = ["qwen-audio-3.0-tts-plus", "qwen-audio-3.0-tts-flash", "qwen-audio-3.1-tts-plus", "qwen-audio-3.1-tts-flash"];
 
-export const MODEL_IDS = [].concat(TEXT_MODELS, EMBEDDING_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS), TTS_MODELS, ASR_MODELS);
+// The native non-streaming speech entry: Bailian answers with an audio URL and
+// usage {characters, input_tokens, output_tokens}; the plugin never streams it.
+export const TTS_NATIVE_PATH = "/api/v1/services/audio/tts/SpeechSynthesizer";
+export const TTS_INPUT_PARAMS = ["text", "voice", "format", "sample_rate", "rate", "instruction", "volume", "pitch", "bit_rate", "seed", "language_hints", "enable_ssml", "hot_fix", "enable_markdown_filter", "enable_aigc_tag", "aigc_propagator", "aigc_propagate_id"];
+export const ASR_MODELS = ["qwen-audio-3.0-asr-flash", "qwen-audio-3.1-asr-flash", "fun-asr-flash-2026-06-15"];
+// Synchronous ASR models billed by tokens: the reply carries real input and
+// output token counts instead of seconds of audio.
+export const ASR_TOKEN_MODELS = ["qwen-audio-3.1-asr-flash"];
+
+// Native synchronous ASR shares the multimodal-generation route with images:
+// createImage hands ASR models to createAsr. Every parameter outside a model's
+// whitelist is refused.
+const ASR_BASE_PARAMS = ["format", "sample_rate", "vocabulary_id"];
+export const ASR_TASK_PATH = "/api/v1/services/audio/asr/transcription";
+const ASR_TASK_BASE = ["vocabulary_id", "vocabulary", "channel_id", "special_word_filter", "diarization_enabled", "speaker_count", "language_hints"];
+// Asynchronous file transcription: public URLs only, results fetched by task.
+export const ASR_TASK_PARAMS = {
+  "qwen-audio-3.0-asr-flash-filetrans": { allowed: ASR_TASK_BASE, maxLanguages: 4 },
+  "qwen-audio-3.1-asr-flash-filetrans": { allowed: ASR_TASK_BASE.concat(["keep_dialect"]), maxLanguages: 4 },
+  "fun-asr": { allowed: ASR_TASK_BASE, maxLanguages: 1 },
+};
+const ASR_TOKEN_BILLED = ASR_TOKEN_MODELS.concat(["qwen-audio-3.1-asr-flash-filetrans"]);
+export const ASR_NATIVE_PARAMS = {
+  "qwen-audio-3.0-asr-flash": { allowed: ASR_BASE_PARAMS.concat(["language_hints", "vocabulary"]), maxLanguages: 4 },
+  "qwen-audio-3.1-asr-flash": { allowed: ASR_BASE_PARAMS.concat(["language_hints", "vocabulary", "speaker_diarization_enabled", "keep_dialect"]), maxLanguages: 4 },
+  "fun-asr-flash-2026-06-15": { allowed: ASR_BASE_PARAMS.concat(["language_hints"]), maxLanguages: 1 },
+};
+
+export const MODEL_IDS = [].concat(TEXT_MODELS, EMBEDDING_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS), TTS_MODELS, ASR_MODELS, Object.keys(ASR_TASK_PARAMS));
 
 // The models a channel gets when it selects this plugin (meta.models). Embedding
 // models are left out: /v1/embeddings goes to DashScope's OpenAI-compatible
 // path unchanged and is billed by the host from the reply's usage, exactly as on
 // an ordinary OpenAI channel. They still come back from Fetch models and the
 // route serves any model name added to the channel.
-export const DEFAULT_MODEL_IDS = [].concat(TEXT_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS), TTS_MODELS, ASR_MODELS);
+export const DEFAULT_MODEL_IDS = [].concat(TEXT_MODELS, Object.keys(IMAGE_MODELS), Object.keys(VIDEO_MODELS), TTS_MODELS, ASR_MODELS, Object.keys(ASR_TASK_PARAMS));
 
 const SPEECH_PATH = "/v1/audio/speech";
 const MODELS_PATH = "/v1/models";
@@ -531,6 +615,11 @@ export function modelListReply(response, state, baseUrl) {
 }
 const TRANSCRIPTION_PATH = "/v1/audio/transcriptions";
 const DEFAULT_VOICE = "longanhuan_v3.6";
+// The 3.1 models do not know the 3.x voice: they answer "Engine error [411]".
+const DEFAULT_VOICE_V31 = "longanhuan_v3.1";
+function defaultVoice(model, config) {
+  return trimmed(config && config.defaultVoice) || (/^qwen-audio-3\.1-/.test(String(model)) ? DEFAULT_VOICE_V31 : DEFAULT_VOICE);
+}
 const MAX_IMAGE_OUTPUTS = 12;
 const MAX_INPUT_IMAGE_BYTES = 20971520;
 // Qwen-Image 3.0 switches to the 2K output tier above this pixel area.
@@ -605,6 +694,18 @@ export function imageProfile(ctx) {
 
 export function videoProfile(ctx) {
   return lookup(VIDEO_MODELS, ctx);
+}
+
+export function asrProfile(ctx) {
+  return lookup(ASR_NATIVE_PARAMS, ctx) || lookup(ASR_TASK_PARAMS, ctx);
+}
+
+export function ttsProfile(ctx) {
+  return TTS_MODELS.includes(modelOf(ctx));
+}
+
+export function asrTaskProfile(ctx) {
+  return lookup(ASR_TASK_PARAMS, ctx);
 }
 
 function headerValue(headers, name) {
@@ -1136,6 +1237,33 @@ export function buildSubmitRequest(ctx) {
       action: "text_to_image",
     };
   }
+  if (ttsProfile(ctx)) {
+    return {
+      url: apiUrl(ctx, TTS_NATIVE_PATH),
+      method: "POST",
+      headers: dashScopeHeaders(ctx, false),
+      body: ttsBody(ctx.requestBody),
+      action: "synthesize",
+    };
+  }
+  if (asrTaskProfile(ctx)) {
+    return {
+      url: apiUrl(ctx, ASR_TASK_PATH),
+      method: "POST",
+      headers: dashScopeHeaders(ctx, true),
+      body: asrTaskBody(ctx.requestBody),
+      action: "transcribe",
+    };
+  }
+  if (asrProfile(ctx)) {
+    return {
+      url: apiUrl(ctx, SERVICE.multimodal),
+      method: "POST",
+      headers: dashScopeHeaders(ctx, false),
+      body: asrBody(ctx.requestBody),
+      action: "transcribe",
+    };
+  }
   if (imageProfile(ctx)) {
     const built = buildImageBody(ctx);
     return {
@@ -1174,6 +1302,19 @@ export function parseSubmitResponse(ctx, resp) {
   const error = vendorError(body);
   if (error) fail(error);
   const output = isObject(body.output) ? body.output : {};
+  if (ttsProfile(ctx)) {
+    const audio = isObject(output.audio) ? output.audio : {};
+    if (!trimmed(audio.url) && !trimmed(audio.data)) fail("the speech response has no audio");
+    const taskId = ctx.publicTaskId || body.request_id;
+    if (!taskId) fail("missing speech request id");
+    return { taskId: taskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%" } };
+  }
+  if (asrProfile(ctx) && !asrTaskProfile(ctx)) {
+    if (!isObject(body.output)) fail("the transcription response has no output");
+    const taskId = ctx.publicTaskId || body.request_id;
+    if (!taskId) fail("missing transcription request id");
+    return { taskId: taskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%" } };
+  }
   if (imageProfile(ctx) && !asyncImage(ctx)) {
     const images = imageOutputs(body);
     if (!images.length) fail("the image response has no images");
@@ -1185,7 +1326,45 @@ export function parseSubmitResponse(ctx, resp) {
   return { taskId: output.task_id, taskData: body };
 }
 
+// Billable facts of a native ASR call: seconds of audio (rounded up) for
+// per-second models, real input and output tokens for token-billed ones.
+export function asrUsage(model, body) {
+  const usage = isObject(body) && isObject(body.usage) ? body.usage : {};
+  const count = function (value) { return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.ceil(value) : 0; };
+  if (ASR_TOKEN_BILLED.includes(model)) return { input_tokens: count(usage.input_tokens), output_tokens: count(usage.output_tokens) };
+  return { seconds: count(usage.duration !== undefined ? usage.duration : usage.seconds) };
+}
+
+// Billable facts of a native speech call: Bailian's own character count (a
+// Chinese character is two) and token counts, as reported.
+export function ttsUsage(body) {
+  const usage = isObject(body) && isObject(body.usage) ? body.usage : {};
+  const count = function (value) { return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.ceil(value) : 0; };
+  return { characters: count(usage.characters), input_tokens: count(usage.input_tokens), output_tokens: count(usage.output_tokens) };
+}
+
+// The reservation: the characters of the text, Chinese ones counted twice.
+function ttsEstimate(ctx) {
+  const input = ctx && isObject(ctx.requestBody) && isObject(ctx.requestBody.input) ? ctx.requestBody.input : {};
+  const text = typeof input.text === "string" ? input.text : "";
+  let characters = 0;
+  for (const ch of text) characters += /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/.test(ch) ? 2 : 1;
+  return { characters: characters, input_tokens: 0, output_tokens: 0 };
+}
+
+function asrFacts(ctx, body) {
+  return asrUsage(modelOf(ctx), body);
+}
+
 export function extractUsage(ctx) {
+  if (ttsProfile(ctx) && !viaRelay(ctx)) {
+    if (ctx.usagePurpose === "billing_ratios") return null;
+    return ttsEstimate(ctx);
+  }
+  if (asrProfile(ctx) && !viaRelay(ctx)) {
+    if (ctx.usagePurpose === "billing_ratios") return null;
+    return asrFacts(ctx, {});
+  }
   if (viaRelay(ctx)) {
     if (!imageProfile(ctx)) fail(videoProfile(ctx) ? RELAY_NO_VIDEO : "unsupported model: " + modelOf(ctx));
     const facts = imageEstimate(ctx, buildRelayImageBody(ctx).built);
@@ -1206,6 +1385,7 @@ export function extractUsage(ctx) {
 
 // Legacy per-call pricing: the delivered image count.
 export function extractUsageOnSubmit(ctx, body) {
+  if (asrProfile(ctx) || ttsProfile(ctx)) return {};
   if (!imageProfile(ctx) || asyncImage(ctx)) return {};
   const facts = imageUsage(ctx, body || {});
   return facts.image_count === undefined ? {} : { image_count: facts.image_count };
@@ -1213,6 +1393,8 @@ export function extractUsageOnSubmit(ctx, body) {
 
 export function extractUsageOnComplete(task, result, body) {
   if (!body) return null;
+  if (asrProfile(task)) return asrFacts(task, body);
+  if (ttsProfile(task)) return ttsUsage(body);
   if (imageProfile(task)) {
     const facts = imageUsage(task, body);
     return Object.keys(facts).length ? facts : null;
@@ -1252,6 +1434,12 @@ export function parseTaskResult(ctx, body) {
   const status = output.task_status;
   if (status === "PENDING") return { status: "QUEUED" };
   if (status === "RUNNING") return { status: "IN_PROGRESS" };
+  if (status === "SUCCEEDED" && asrTaskProfile(ctx)) {
+    const results = Array.isArray(output.results) ? output.results : [];
+    const done = results.find(function (item) { return isObject(item) && item.subtask_status === "SUCCEEDED" && trimmed(item.transcription_url); });
+    if (done) return { status: "SUCCESS", progress: "100%", url: done.transcription_url };
+    return { status: "FAILURE", reason: vendorFailure(output) || "the transcription task has no result" };
+  }
   if (status === "SUCCEEDED") {
     if (imageProfile(ctx) || Array.isArray(output.results) || Array.isArray(output.choices)) {
       const images = imageOutputs(body);
@@ -1322,6 +1510,71 @@ function jsonBody(ctx) {
   return ctx.body.value;
 }
 
+const ASR_ROLES = { user: ["input_audio", "input_text"], assistant: ["text"] };
+
+// Validates a native ASR body against the model's whitelist and returns a copy.
+export function asrBody(request) {
+  const req = isObject(request) ? request : {};
+  const model = trimmed(req.model);
+  if (!own(ASR_NATIVE_PARAMS, model)) fail("unsupported transcription model: " + model);
+  const profile = ASR_NATIVE_PARAMS[model];
+  const input = objectValue(req.input, "input");
+  for (const key of Object.keys(input)) if (key !== "messages") fail("input." + key + " is not supported");
+  if (!Array.isArray(input.messages) || !input.messages.length) fail("input.messages must be a non-empty array");
+  let audio = 0;
+  input.messages.forEach(function (message, index) {
+    if (!isObject(message) || !own(ASR_ROLES, message.role)) fail("input.messages[" + index + "].role must be user or assistant");
+    if (!Array.isArray(message.content) || !message.content.length) fail("input.messages[" + index + "].content must be a non-empty array");
+    for (const part of message.content) {
+      if (!isObject(part) || !ASR_ROLES[message.role].includes(part.type)) fail("input.messages[" + index + "] has an unsupported content type");
+      if (part.type === "input_audio") {
+        audio += 1;
+        if (index !== input.messages.length - 1) fail("the message with the audio must be the last one");
+        if (!isObject(part.input_audio) || !trimmed(part.input_audio.data)) fail("input_audio.data is required");
+      } else if (typeof part.text !== "string") fail("text is required for " + part.type);
+    }
+  });
+  if (audio !== 1) fail("exactly one input_audio is required");
+  const parameters = objectValue(req.parameters, "parameters");
+  for (const key of Object.keys(parameters)) if (!profile.allowed.includes(key)) fail("parameters." + key + " is not supported by " + model);
+  if (!trimmed(parameters.format)) fail("parameters.format is required");
+  if (parameters.language_hints !== undefined && (!Array.isArray(parameters.language_hints) || parameters.language_hints.length > profile.maxLanguages || parameters.language_hints.some(function (v) { return typeof v !== "string" || !v; }))) {
+    fail("parameters.language_hints takes at most " + profile.maxLanguages + " language codes");
+  }
+  return { model: model, input: clone(input), parameters: clone(parameters) };
+}
+
+// Validates a native speech body: the text, and only whitelisted input fields.
+export function ttsBody(request) {
+  const req = isObject(request) ? request : {};
+  const model = trimmed(req.model);
+  if (!TTS_MODELS.includes(model)) fail("unsupported speech model: " + model);
+  const input = objectValue(req.input, "input");
+  for (const key of Object.keys(input)) if (!TTS_INPUT_PARAMS.includes(key)) fail("input." + key + " is not supported");
+  if (typeof input.text !== "string" || !input.text.trim()) fail("input.text is required");
+  if (!trimmed(input.voice)) fail("input.voice is required");
+  return { model: model, input: clone(input) };
+}
+
+// Validates an async transcription submit body against the model's whitelist.
+export function asrTaskBody(request) {
+  const req = isObject(request) ? request : {};
+  const model = trimmed(req.model);
+  if (!own(ASR_TASK_PARAMS, model)) fail("unsupported transcription model: " + model);
+  const profile = ASR_TASK_PARAMS[model];
+  const input = objectValue(req.input, "input");
+  for (const key of Object.keys(input)) if (!["file_urls", "context"].includes(key)) fail("input." + key + " is not supported");
+  if (!Array.isArray(input.file_urls) || input.file_urls.length !== 1 || !/^https?:\/\//i.test(String(input.file_urls[0]))) fail("input.file_urls takes exactly one http or https URL");
+  if (input.context !== undefined && !Array.isArray(input.context)) fail("input.context must be an array");
+  if (req.parameters !== undefined && !isObject(req.parameters)) fail("parameters must be an object");
+  const parameters = isObject(req.parameters) ? req.parameters : {};
+  for (const key of Object.keys(parameters)) if (!profile.allowed.includes(key)) fail("parameters." + key + " is not supported by " + model);
+  if (parameters.language_hints !== undefined && (!Array.isArray(parameters.language_hints) || parameters.language_hints.length > profile.maxLanguages)) {
+    fail("parameters.language_hints takes at most " + profile.maxLanguages + " language codes");
+  }
+  return { model: model, input: clone(input), parameters: clone(parameters) };
+}
+
 function nativeImage(ctx, mode) {
   const req = jsonBody(ctx);
   for (const key of Object.keys(req)) if (!["model", "input", "parameters"].includes(key)) fail("unsupported field: " + key);
@@ -1341,6 +1594,7 @@ function taskCreated(ctx, task) {
 export const native = {
   // multimodal-generation: synchronous, answered with the images.
   createImage: function (ctx) {
+    if (ASR_MODELS.includes(trimmed(jsonBody(ctx).model))) return native.createAsr(ctx);
     if (trimmed(headerValue(ctx.requestHeaders, "X-DashScope-Sse")) === "enable") fail("streaming image output is not supported");
     return nativeImage(ctx, "");
   },
@@ -1368,6 +1622,29 @@ export const native = {
       action: content.length > 1 ? "image_to_image" : "text_to_image",
       requestBody: { model: req.model, input: { messages: [{ role: "user", content: content }] }, parameters: parameters, native: true },
     };
+  },
+  // Synchronous ASR: the vendor body, checked against the model's whitelist.
+  createAsr: function (ctx) {
+    if (trimmed(headerValue(ctx.requestHeaders, "X-DashScope-Sse")) === "enable") fail("streaming transcription output is not supported");
+    const req = jsonBody(ctx);
+    for (const key of Object.keys(req)) if (!["model", "input", "parameters"].includes(key)) fail("unsupported field: " + key);
+    const requestBody = asrBody({ model: req.model, input: req.input, parameters: req.parameters });
+    return { kind: "submit", model: req.model, action: "transcribe", requestBody: requestBody };
+  },
+  // Native speech, not streamed: the vendor body, checked against the whitelist.
+  createTts: function (ctx) {
+    if (trimmed(headerValue(ctx.requestHeaders, "X-DashScope-Sse")) === "enable") fail("streaming speech output is not supported here; use /v1/audio/speech");
+    const req = jsonBody(ctx);
+    for (const key of Object.keys(req)) if (!["model", "input"].includes(key)) fail("unsupported field: " + key);
+    const requestBody = ttsBody({ model: req.model, input: req.input });
+    return { kind: "submit", model: req.model, action: "synthesize", requestBody: requestBody };
+  },
+  // Asynchronous transcription: the vendor submit body, answered with the gateway task id.
+  createAsrTask: function (ctx) {
+    const req = jsonBody(ctx);
+    for (const key of Object.keys(req)) if (!["model", "input", "parameters"].includes(key)) fail("unsupported field: " + key);
+    const requestBody = asrTaskBody({ model: req.model, input: req.input, parameters: req.parameters });
+    return { kind: "submit", model: req.model, action: "transcribe", requestBody: requestBody };
   },
   // The synchronous reply, with the gateway id as request_id.
   imageCreated: function (ctx, task) {
@@ -1593,7 +1870,7 @@ export function buildSpeechRequest(body, model, config) {
   const text = typeof body.input === "string" ? body.input : "";
   if (!text.trim()) fail("input is required");
   let voice = trimmed(body.voice);
-  if (!voice || OPENAI_VOICES.includes(voice.toLowerCase())) voice = trimmed(config && config.defaultVoice) || DEFAULT_VOICE;
+  if (!voice || OPENAI_VOICES.includes(voice.toLowerCase())) voice = defaultVoice(model, config);
   const format = body.response_format === undefined || body.response_format === "" ? "mp3" : String(body.response_format).toLowerCase();
   if (!own(SPEECH_FORMATS, format)) fail("response_format must be one of " + Object.keys(SPEECH_FORMATS).join(", "));
   const metadata = objectValue(body.metadata, "metadata");
@@ -1743,7 +2020,7 @@ export function convertRequest(ctx, request) {
   }
   if (ctx.path === TRANSCRIPTION_PATH) {
     const built = buildTranscriptionRequest(request.form, model);
-    return { method: "POST", body: built.body, stream: false, state: { kind: "transcription", model: model, responseFormat: built.responseFormat } };
+    return { method: "POST", body: built.body, stream: false, state: { kind: "transcription", model: model, responseFormat: built.responseFormat, tokens: ASR_TOKEN_MODELS.includes(model) } };
   }
   fail("This plugin does not convert " + ctx.path);
 }
@@ -1762,8 +2039,16 @@ export function transcriptionReply(parsed, state) {
   const usage = isObject(parsed.usage) ? parsed.usage : {};
   const raw = usage.seconds !== undefined ? usage.seconds : usage.duration !== undefined ? usage.duration : isObject(usage.input_tokens_details) ? usage.input_tokens_details.audio_seconds : undefined;
   const seconds = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : 0;
+  const count = function (value) { return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.ceil(value) : 0; };
+  const tokenIn = count(usage.input_tokens);
+  const tokenOut = count(usage.output_tokens);
+  const metered = state && state.tokens === true && (tokenIn > 0 || tokenOut > 0);
   // Billed seconds travel as prompt tokens: price them per second in README.
-  const reply = {
+  // Token-billed models (3.1) report their real input and output tokens.
+  const reply = metered ? {
+    text: text,
+    usage: { type: "tokens", input_tokens: tokenIn, output_tokens: tokenOut, total_tokens: tokenIn + tokenOut, prompt_tokens: tokenIn, completion_tokens: tokenOut, seconds: seconds },
+  } : {
     text: text,
     usage: { type: "tokens", input_tokens: seconds, output_tokens: 0, total_tokens: seconds, prompt_tokens: seconds, completion_tokens: 0, seconds: seconds },
   };

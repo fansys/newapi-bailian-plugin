@@ -17,7 +17,7 @@ Serves Alibaba Cloud Bailian (Model Studio) text, image, video, speech and trans
 - Transcription: OpenAI transcriptions for Qwen-Audio ASR.
 - Upstream type: the Bailian API (default), or any OpenAI-compatible relay for text, embeddings, image generation, speech and transcription (see OpenAI-compatible relay).
 
-Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). The plugin key is `byaiden_bailian`.
+Requires new-api v1.0.0-rc.50 or later (provider plugins with usage profiles). The plugin key is `nexus_bailian`.
 
 ## Channel setup
 
@@ -55,12 +55,12 @@ Not available on a relay, with an error before anything is sent or billed: video
 
 | Kind | Models |
 | --- | --- |
-| Text | `qwen4-max`, `qwen4-max-preview`, `qwen3.8-max`, `qwen3.8-flash`, `qwen3.7-max`, `qwen3.7-plus`, `qwen3.6-plus`, `qwen3.6-flash`, `deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017`, `deepseek-v4-pro`, `deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`, `glm-5.3`, `glm-5.2`, `glm-5.1`, `glm-5`, `kimi-k2.7-code`, `kimi-k2.6`, `kimi-k2.5`, and any other text model added to the channel by name |
+| Text | Not declared by the plugin. Add text models (`qwen4-max`, `qwen3.8-max`, `glm-5.3`, `kimi-k2.6`, `deepseek-v4-pro`, `qwen-mt-plus`, …) to the channel by name and price them with the host model ratios or expressions (a model the plugin declares can only use task-usage expressions, which cannot read token counts) |
 | Embeddings | `text-embedding-v4` (not pre-filled; Fetch models lists it), or any other embedding model added by name |
 | Images | `qwen-image-3.0-pro`, `qwen-image-3.0`, `qwen-image-2.1-pro`, `qwen-image-2.0-pro`, `qwen-image-2.0-pro-2026-06-22`, `qwen-image-2.0-pro-2026-04-22`, `qwen-image-2.0-pro-2026-03-03`, `qwen-image-2.0`, `qwen-image-2.0-2026-03-03`, `z-image-turbo`, `wan2.7-image-pro`, `wan2.7-image`, `wan2.6-image`, `wan2.6-t2i`, `wan2.5-t2i-preview`, `wan2.5-i2i-preview` |
 | Video | `wan3.0-video`, `wan3.0-video-prime`, `happyhorse-1.1-t2v`, `happyhorse-1.1-i2v`, `happyhorse-1.1-r2v`, `wan2.7-t2v`, `wan2.7-t2v-2026-06-12`, `wan2.7-t2v-2026-04-25`, `wan2.7-i2v`, `wan2.7-i2v-2026-04-25`, `wan2.6-t2v`, `wan2.6-i2v`, `wan2.6-i2v-flash`, `wan2.5-t2v-preview`, `wan2.5-i2v-preview` |
-| Speech | `qwen-audio-3.0-tts-plus` |
-| Transcription | `qwen-audio-3.0-asr-flash` |
+| Speech | `qwen-audio-3.0-tts-plus`, `qwen-audio-3.0-tts-flash`, `qwen-audio-3.1-tts-plus`, `qwen-audio-3.1-tts-flash` (native route only) |
+| Transcription | `qwen-audio-3.0-asr-flash`, `qwen-audio-3.1-asr-flash`, `fun-asr-flash-2026-06-15`; native file transcription only: `qwen-audio-3.0-asr-flash-filetrans`, `qwen-audio-3.1-asr-flash-filetrans`, `fun-asr` |
 
 | Endpoint | Models |
 | --- | --- |
@@ -77,9 +77,11 @@ Not available on a relay, with an error before anything is sent or billed: video
 | `POST /v1/audio/speech` | speech |
 | `POST /v1/audio/transcriptions` | transcription |
 
-The native DashScope paths are also served under `/byaiden_bailian/...` and accept the gateway token as `Authorization: Bearer` only.
+The native DashScope paths are also served under `/nexus_bailian/...` and accept the gateway token as `Authorization: Bearer` only.
 
-Text requests go to `/compatible-mode/v1/chat/completions`, `/compatible-mode/v1/responses`, `/apps/anthropic/v1/messages` and `/compatible-mode/v1/embeddings` on the channel host, unchanged: vendor options such as `enable_thinking` or Claude `thinking` reach Bailian as sent, and new-api bills the usage Bailian reports.
+Text requests go to `/compatible-mode/v1/chat/completions`, `/compatible-mode/v1/responses`, `/apps/anthropic/v1/messages` and `/compatible-mode/v1/embeddings` on the channel host, unchanged: vendor options such as `enable_thinking`, Claude `thinking` reach Bailian as sent, and new-api bills the usage Bailian reports.
+
+Translation models (`qwen-mt-plus`, `qwen-mt-flash`, `qwen-mt-lite`) need `translation_options` (`source_lang` and `target_lang` required; `terms`, `tm_list`, `domains` optional). new-api drops that field unless the channel has **pass-through request body** on (channel Settings, `pass_through_body_enabled`); without it the model answers as a chat bot instead of translating. Turn it on for a channel that serves these models.
 
 ### Images
 
@@ -127,9 +129,9 @@ Transcription: multipart `file` (mp3, wav, m4a, ogg, opus, flac, aac, amr, webm;
 
 ## Billing
 
-The expressions below use the Bailian pay-as-you-go list prices for mainland China as plain CNY numbers, for sites that sell 1 USD of quota for 1 CNY. If your site bills in real USD, divide each expression by your rate (for example `/ 7`). Multiply by your margin as needed.
+The expressions below use the Bailian pay-as-you-go list prices for mainland China as plain CNY numbers, which is right for a site that sells 1 unit of quota for 1 CNY. On a site that bills in USD, divide every number by the exchange rate (7.3 gives USD at list price) and multiply by your margin. `npm run prices` does this for all models and can write the result to the gateway; see [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-Text and embeddings: price the models as on any OpenAI-compatible channel (model ratio and completion ratio, or an expression on `p` and `c`). new-api bills the tokens Bailian reports, including streams.
+Text and embeddings: the plugin does not declare these models, so price them as on any OpenAI-compatible channel (model ratio and completion ratio, or an expression on `p` and `c`). new-api bills the tokens Bailian reports, including streams. A model the plugin declares can only be priced with the task-usage expressions below: the host refuses `p` / `c` for it. Models without a price fall back to the host's default ratio (37.5, about USD 75 per million tokens), so set a price before you open them to customers. Translation models, per million tokens in CNY: `qwen-mt-plus` 1.8 in / 5.4 out, `qwen-mt-flash` 0.7 / 1.95, `qwen-mt-lite` 0.6 / 1.6.
 
 Images and video are billed as tasks from these usage facts: `image_count` (images delivered); for Qwen-Image 3.0 also `output_image_type` (`qima_output_1k` or `qima_output_2k`) and `input_image_count`; for Z-Image `prompt_extend`; for video `seconds` and `resolution`, and `audio` for `wan2.6-i2v-flash`. The submission reserves the requested amount and settles on the usage Bailian reports (Wan 3.0 bills input video seconds plus output seconds). Use the expression billing mode:
 
@@ -150,14 +152,43 @@ Images and video are billed as tasks from these usage facts: `image_count` (imag
 
 `wan3.0-video` is listed at its regular price; Bailian may run time-limited discounts. Each expression above shows as a price table on the model page (per resolution, per output tier, or per `prompt_extend` / `audio` value).
 
-Speech and transcription are billed by new-api as ordinary requests, so their expressions give the price per million units of `p`, again as CNY numbers:
+The OpenAI-compatible speech and transcription routes (`/v1/audio/speech`, `/v1/audio/transcriptions`) are billed by new-api as ordinary requests with the model ratio and completion ratio, not with the task expressions. Ratio 1 is 2 units of the site currency per million `p`, so ratio = price per million `p` / 2:
 
-| Model | Expression | Unit of `p` |
-| --- | --- | --- |
-| `qwen-audio-3.0-tts-plus` | `tier("base", p * 280)` | characters of `input` |
-| `qwen-audio-3.0-asr-flash` | `tier("base", p * 220)` | seconds of audio, rounded up |
+| Model | Model ratio (CNY, divide by your rate) | Completion ratio | Unit of `p` |
+| --- | --- | --- | --- |
+| `qwen-audio-3.0-tts-plus`, `qwen-audio-3.1-tts-plus` | 140 | none | characters of `input` |
+| `qwen-audio-3.0-tts-flash` | 100 | none | characters of `input` |
+| `qwen-audio-3.0-asr-flash`, `fun-asr-flash-2026-06-15` | 110 | none | seconds of audio, rounded up |
+| `qwen-audio-3.1-asr-flash` | 0.4 | 3.375 | `p` input tokens, completion output tokens (billed by tokens, not seconds) |
 
-Bailian lists speech at CNY 1.4 per 10,000 characters and counts a Chinese character as two; new-api counts every character once, so `p * 280` covers Chinese text and `p * 140` matches text without Chinese characters. Transcription is CNY 0.00022 per second; the plugin reports the billed seconds as the request's tokens.
+Bailian lists speech at CNY 1.4 per 10,000 characters and counts a Chinese character as two; new-api counts every character once, so the ratio above (CNY 280 per million) covers Chinese text and 70 matches text without Chinese characters. Transcription is CNY 0.00022 per second; the plugin reports the billed seconds as the request's tokens. A model with no ratio is billed at the host default of 37.5, which is far above these prices.
+
+### Native transcription (Bailian multimodal-generation)
+
+`POST /nexus_bailian/api/v1/services/aigc/multimodal-generation/generation` (also `/api/v1/services/aigc/multimodal-generation/generation`) takes Bailian's own request body (`model`, `input.messages`, `parameters`) and returns Bailian's reply; the audio is a public URL or a Base64 data URI. Parameters are checked per model and anything else is refused: `format` (required), `sample_rate`, `vocabulary_id`, `language_hints` (up to 4 for `qwen-audio-*`, 1 for `fun-asr-flash-2026-06-15`), `vocabulary` (`qwen-audio-*`), `speaker_diarization_enabled` and `keep_dialect` (`qwen-audio-3.1-asr-flash`). Streaming (`X-DashScope-SSE: enable`) is not supported. The OpenAI-compatible `/v1/audio/transcriptions` is unchanged.
+
+Billed as a task by usage facts:
+
+| Model | Expression |
+| --- | --- |
+| `qwen-audio-3.0-asr-flash`, `fun-asr-flash-2026-06-15` | `tier("base", u("seconds") * 0.00022)` |
+| `qwen-audio-3.1-asr-flash` | `tier("base", u("input_tokens") * 0.8 / 1000000 + u("output_tokens") * 2.7 / 1000000)` |
+
+`seconds` is the audio length rounded up. The request is reserved at zero and settled from the reply's usage.
+
+### Native speech (non-streaming)
+
+`POST /nexus_bailian/api/v1/services/audio/tts/SpeechSynthesizer` takes Bailian's own body (`model`, `input`) for `qwen-audio-3.0-tts-plus`, `qwen-audio-3.0-tts-flash`, `qwen-audio-3.1-tts-plus` and `qwen-audio-3.1-tts-flash`, and answers with Bailian's reply: `output.audio.url` (valid 24 hours) and `usage`. `input` takes `text` and `voice` (both required) and `format`, `sample_rate`, `rate`, `instruction`, `volume`, `pitch`, `bit_rate`, `seed`, `language_hints`, `enable_ssml`, `hot_fix`, `enable_markdown_filter`, `enable_aigc_tag`, `aigc_propagator`, `aigc_propagate_id`; anything else is refused. Streaming (`X-DashScope-SSE`) is refused here: use `/v1/audio/speech`. Billing facts, as Bailian reports them: `characters` (a Chinese character counts two), `input_tokens`, `output_tokens`; the request reserves the characters of `text`.
+
+| Model | Expression |
+|---|---|
+| `qwen-audio-3.0-tts-plus`, `qwen-audio-3.1-tts-plus` | `tier("base", u("characters") * 0.00014)` |
+| `qwen-audio-3.0-tts-flash` | `tier("base", u("characters") * 0.0001)` |
+| `qwen-audio-3.1-tts-flash` | `tier("base", u("input_tokens") * 1.5 / 1000000 + u("output_tokens") * 12 / 1000000)` |
+
+### Native file transcription (asynchronous)
+
+`POST /nexus_bailian/api/v1/services/audio/asr/transcription` submits a Bailian file-transcription task for `qwen-audio-3.0-asr-flash-filetrans`, `qwen-audio-3.1-asr-flash-filetrans` and `fun-asr`; `GET /nexus_bailian/api/v1/tasks/{task_id}` returns Bailian's task reply, whose `results[].transcription_url` is the result file (valid 24 hours). `input.file_urls` takes exactly one public http(s) URL. Parameters per model: `vocabulary_id`, `vocabulary`, `channel_id`, `special_word_filter`, `diarization_enabled`, `speaker_count`, `language_hints` (up to 4, `fun-asr` 1), plus `keep_dialect` for the 3.1 model. Billed on completion by the same expressions as the synchronous models: `u("seconds")` for `qwen-audio-3.0-asr-flash-filetrans` and `fun-asr` (`* 0.00022`), `u("input_tokens")` and `u("output_tokens")` for `qwen-audio-3.1-asr-flash-filetrans` (`* 0.0000008` and `* 0.0000027`).
 
 Two gateways in a row: when another new-api forwards to this gateway through an ordinary OpenAI channel, only this gateway sees resolution and audio. The outer gateway handles `/v1/videos` with its Sora protocol and can price video only per second: use `tier("base", u("seconds") * X)` there, with X at the model's dearest resolution (and with audio for `wan2.6-i2v-flash`), and price images per image (`tier("base", fixed(X)) * image_count`). Per-resolution prices belong on this gateway.
 
@@ -194,7 +225,7 @@ When one gateway (outer) forwards to another one (middle) that holds the Bailian
 - Middle gateway: the Task Plugin channel from Channel setup, with its own task prices.
 - Outer gateway: a **New API** channel (type 60) with the middle gateway's address as Base URL, one of its tokens as key, and this plugin picked under upstream task plugins. Add the image and video models to the channel.
 
-The outer plugin then sends image and video tasks to the middle gateway's Bailian routes under `/byaiden_bailian/...` with `Authorization: Bearer` and the token (no Bailian key), and polls `/byaiden_bailian/api/v1/tasks/{id}` there. The middle gateway's replies keep Bailian's `usage`, so the outer gateway reserves and settles on the same facts (`image_count`, `output_image_type`, `input_image_count`, `prompt_extend`, `seconds`, `resolution`, `audio`): price the outer gateway with the expressions from Billing at your own margin, per resolution included. Text, embeddings, speech and transcription go through the New API channel as ordinary requests, unchanged.
+The outer plugin then sends image and video tasks to the middle gateway's Bailian routes under `/nexus_bailian/...` with `Authorization: Bearer` and the token (no Bailian key), and polls `/nexus_bailian/api/v1/tasks/{id}` there. The middle gateway's replies keep Bailian's `usage`, so the outer gateway reserves and settles on the same facts (`image_count`, `output_image_type`, `input_image_count`, `prompt_extend`, `seconds`, `resolution`, `audio`): price the outer gateway with the expressions from Billing at your own margin, per resolution included. The native speech and transcription routes (`/api/v1/services/audio/tts/SpeechSynthesizer`, `/api/v1/services/aigc/multimodal-generation/generation`, `/api/v1/services/audio/asr/transcription` and `/api/v1/tasks/{id}`) also pass through, settled on the outer gateway's own prices from the same `characters`, `seconds` and token facts. Text and embeddings go through the New API channel as ordinary requests, unchanged. The OpenAI-compatible `/v1/audio/speech` and `/v1/audio/transcriptions` are refused by the outer gateway on a type-60 channel (`endpoint not supported`): use the native routes there, or the middle gateway directly.
 
 Limits: video downloads use the middle gateway's signed link, so its server address (System Settings) must be reachable from the outer gateway; image links are Bailian's own. Both gateways need a new-api release that lists task plugins on New API channels.
 

@@ -61,7 +61,7 @@ add("transcription request", "convertRequest", [actx, { model: "qwen-audio-3.0-a
 add("transcription reply", "convertResponse", [Object.assign({ state: { kind: "transcription", responseFormat: "json" } }, actx), { status: 200, headers: {}, body: JSON.stringify({ output: { choices: [{ message: { content: [{ text: "你好" }] } }] }, usage: { duration: 1.4 } }) }]);
 add("an empty key is refused", "checkKey", [{ baseUrl: "https://dashscope.aliyuncs.com", config: {} }, " "]);
 add("a Bailian key on the Beijing host", "checkKey", [{ baseUrl: "https://dashscope.aliyuncs.com", config: {} }, "sk-x"]);
-// 1.4.0: OpenAI-compatible relay upstream.
+// OpenAI-compatible relay upstream.
 const RELAY = "https://relay.example.com";
 const rcfg = { upstreamType: "openai" };
 const rdrv = (requestBody, extra) => drv(requestBody, Object.assign({ baseUrl: RELAY, apiKey: "relay-key", config: rcfg }, extra || {}));
